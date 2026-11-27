@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>SHINOBI QUEST – 16-Bit SNES</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#070a12;color:#eef3ff;font-family:'Courier New',monospace}
+#shell{width:100%;height:100%;max-width:540px;margin:0 auto;display:flex;flex-direction:column;background:#0b101d}
+
+/* Oben: 55% Spielfeld */
+#screen-wrap{flex:0 0 55%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#05070d;border-bottom:3px solid #2b354d;padding:4px 6px;position:relative}
+#topbar{width:100%;display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:700;color:#9fb0d1;padding:0 2px 4px;gap:6px}
+.mini-btn{background:#1b253b;color:#e6eeff;border:1px solid #495a80;border-radius:4px;padding:3px 7px;font-size:10px;font-weight:700;font-family:inherit;cursor:pointer}
+.mini-btn:active{background:#324369}
+#canvas-frame{width:100%;flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+canvas#game{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;image-rendering:pixelated;image-rendering:crisp-edges;background:#080c18;border:2px solid #3c4866;box-shadow:0 6px 24px #000c}
+
+/* Overlay / Ladebildschirm */
+#overlay{position:absolute;inset:0;background:rgba(6,10,20,0.92);display:flex;align-items:center;justify-content:center;padding:14px;z-index:20}
+#card{width:100%;max-width:360px;background:#121b2e;border:2px solid #596c96;border-radius:8px;padding:16px;text-align:center;box-shadow:0 12px 36px #000}
+#card h1{margin:0 0 6px;font-size:18px;color:#d6ff38;letter-spacing:1px}
+#card p{margin:0 0 12px;font-size:12px;line-height:1.45;color:#cfd9ee}
+#status-box{background:#090e1a;border:1px solid #334263;border-radius:5px;padding:8px;font-size:11px;color:#93c5fd;margin-bottom:12px;text-align:left}
+#start-btn{width:100%;padding:12px;border:2px solid #f7ff9c;border-radius:6px;background:#c5e827;color:#111705;font-size:14px;font-weight:900;font-family:inherit;cursor:pointer}
+#start-btn:disabled{opacity:.45;cursor:not-allowed}
+
+/* Unten: 45% SNES Handy-Controller */
+#pad{flex:0 0 45%;display:flex;flex-direction:column;justify-content:space-between;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(180deg,#131a2b 0%,#0b101b 100%)}
+#pad-main{flex:1;display:flex;align-items:center;justify-content:space-between;gap:10px}
+#dpad{display:flex;gap:8px;width:46%;height:78%}
+.d-btn{flex:1;height:100%;border-radius:12px;border:2px solid #48587d;background:linear-gradient(180deg,#25324d,#172033);color:#f0f5ff;font-size:26px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 0 #090d16;touch-action:none}
+.d-btn.active{transform:translateY(3px);box-shadow:0 1px 0 #090d16;background:#394d75;border-color:#d6ff38}
+
+#actions{width:50%;height:84%;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:8px}
+.a-btn{border-radius:12px;border:2px solid #55668c;font-family:inherit;font-size:12px;font-weight:900;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:0 4px 0 #090d16;touch-action:none}
+.a-btn span.sub{font-size:9px;opacity:.8;font-weight:700}
+.a-btn.active{transform:translateY(3px);box-shadow:0 1px 0 #090d16;filter:brightness(1.2)}
+#btn-sword{background:linear-gradient(180deg,#b8c71e,#7e8a10);border-color:#eefc68;color:#0e1403}
+#btn-jump{background:linear-gradient(180deg,#2673b8,#174978);border-color:#6cb8ff}
+#btn-kick{background:linear-gradient(180deg,#c43b3b,#801f1f);border-color:#ff8585}
+#btn-star{background:linear-gradient(180deg,#6444b8,#3e277a);border-color:#b89cff}
+
+/* Test-/Planungsleiste */
+#devbar{display:none;background:#0d1424;border-top:1px solid #334366;padding:6px;gap:6px;flex-wrap:wrap;justify-content:center}
+#devbar.open{display:flex}
+</style>
+</head>
+<body>
+<div id="shell">
+  <div id="screen-wrap">
+    <div id="topbar">
+      <span id="stage-label">STAGE 1: BLUTMOND-RUINEN</span>
+      <div>
+        <button class="mini-btn" id="toggle-dev">TEST-MENÜ</button>
+        <button class="mini-btn" id="toggle-mute">TON: AN</button>
+      </div>
+    </div>
+    <div id="canvas-frame">
+      <canvas id="game" width="320" height="224"></canvas>
+    </div>
+
+    <div id="overlay">
+      <div id="card">
+        <h1 id="ov-title">SHINOBI QUEST</h1>
+        <p id="ov-desc">16-Bit SNES Action-Platformer mit echten Sprite-Sheets (<code>sprites.png</code> &amp; <code>tileset.png</code>).</p>
+        <div id="status-box">Lade Grafiken: sprites.png &amp; tileset.png ...</div>
+        <button id="start-btn" disabled>ABENTEUER STARTEN</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="devbar">
+    <button class="mini-btn" data-stage="0">Stage 1</button>
+    <button class="mini-btn" data-stage="1">Stage 2</button>
+    <button class="mini-btn" data-stage="2">Stage 3</button>
+    <button class="mini-btn" id="god-btn">Unverwundbar: AUS</button>
+    <button class="mini-btn" id="heal-btn">HP Voll</button>
+  </div>
+
+  <div id="pad">
+    <div id="pad-main">
+      <div id="dpad">
+        <div class="d-btn" id="btn-left">◀</div>
+        <div class="d-btn" id="btn-right">▶</div>
+      </div>
+      <div id="actions">
+        <div class="a-btn" id="btn-sword">SCHWERT<span class="sub">KATANA</span></div>
+        <div class="a-btn" id="btn-jump">SPRINGEN<span class="sub">HOCH</span></div>
+        <div class="a-btn" id="btn-kick">TRITT<span class="sub">KICK</span></div>
+        <div class="a-btn" id="btn-star">STERN<span class="sub">WURF</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+
+  const W = 320, H = 224, HUD_H = 22, TILE = 16;
+
+  // Exakte Pixel-Koordinaten aus sprites.png (1024x1024) & tileset.png (1024x1024)
+  // Format: [sx, sy, sw, sh, anchorX, anchorY]
+  const SPR = {
+    ninja: {
+      idle:   [36,  20,  76, 152, 38, 150],
+      run1:   [168, 25,  84, 148, 42, 146],
+      run2:   [302, 25,  88, 148, 44, 146],
+      run3:   [430, 28,  98, 146, 48, 144],
+      run4:   [575, 28,  86, 144, 43, 142],
+      jump:   [706, 12, 110, 148, 52, 145],
+      hurt:   [862, 22, 116, 152, 54, 150],
+      slash:  [16, 200, 236, 186, 76, 184],
+      kick:   [274,198, 140, 188, 52, 186],
+      throw:  [446,218, 144, 162, 58, 160]
+    },
+    fx: {
+      star1:  [624, 252,  68,  68, 34, 34],
+      star2:  [738, 236,  98,  98, 49, 49],
+      spark:  [874, 228, 112, 118, 56, 59]
+    },
+    skeleton: {
+      idle:   [32,  404,  96, 182, 48, 180],
+      walk1:  [180, 404, 142, 182, 62, 180],
+      walk2:  [350, 404, 112, 182, 54, 180],
+      attack: [514, 408, 168, 178, 68, 176],
+      hurt:   [688, 408, 162, 178, 72, 176],
+      dead:   [868, 470, 120, 116, 60, 114]
+    },
+    samurai: {
+      idle:   [32,  606, 156, 190, 56, 188],
+      run1:   [205, 608, 112, 186, 56, 184],
+      run2:   [368, 608,  96, 186, 50, 184],
+      slash:  [502, 598, 168, 182, 58, 180],
+      throw:  [675, 610, 188, 186, 56, 184],
+      hurt:   [884, 608, 112, 178, 54, 176]
+    },
+    karate: {
+      idle:   [32,  848, 118, 174, 56, 172],
+      punch1: [182, 850, 166, 172, 64, 170],
+      punch2: [346, 850, 180, 170, 68, 168]
+    },
+    oni: {
+      idle:   [510, 808, 176, 212, 74, 210],
+      smash:  [676, 800, 182, 220, 84, 218],
+      hurt:   [866, 840, 140, 180, 70, 178]
+    }
+  };
+
+  const TILES = {
+    skyDither: [0,   0,   409, 300],
+    mountains: [416, 250, 608, 146],
+    moon:      [435, 22,  170, 170],
+    cloudBig:  [620, 32,  404, 152],
+    cloudSm:   [455, 215, 155, 42],
+    brickTop:  [316, 404, 196, 162],
+    brickBot:  [316, 574, 196, 162],
+    chain:     [530, 411, 27,  329],
+    pillar:    [636, 407, 87,  333],
+    torch: [
+      [764, 540, 43, 200],
+      [853, 537, 51, 203],
+      [945, 528, 51, 212]
+    ],
+    lava: [
+      [0, 742, 512, 86],
+      [0, 836, 512, 86],
+      [0, 932, 512, 92]
+    ],
+    hudNinja:  [630, 844, 72, 75],
+    hudBar:    [726, 862, 260, 37],
+    floorBlocks: [
+      [4,   408, 70, 76], [80,  408, 70, 76], [156, 408, 70, 76], [232, 408, 70, 76],
+      [4,   490, 70, 76], [80,  490, 70, 76], [156, 490, 70, 76], [232, 490, 70, 76],
+      [4,   572, 70, 76], [80,  572, 70, 76], [156, 572, 70, 76], [232, 572, 70, 76],
+      [4,   654, 70, 76], [80,  654, 70, 76], [156, 654, 70, 76], [232, 654, 70, 76]
+    ]
+  };
+
+  let imgSprites = null, imgTileset = null, assetsReady = false;
+
+  function loadImage(src) {
+    return new Promise((resolve, reject) => {
+      const im = new Image();
+      im.onload = () => resolve(im);
+      im.onerror = () => reject(new Error(src + ' konnte nicht geladen werden'));
+      im.src = src;
+    });
+  }
+
+  const statusBox = document.getElementById('status-box');
+  const startBtn = document.getElementById('start-btn');
+
+  Promise.all([loadImage('sprites.png'), loadImage('tileset.png')])
+    .then(([sp, tl]) => {
+      imgSprites = sp;
+      imgTileset = tl;
+      assetsReady = true;
+      statusBox.style.color = '#86efac';
+      statusBox.textContent = `✔ sprites.png (${sp.width}×${sp.height}) & tileset.png (${tl.width}×${tl.height}) geladen!`;
+      startBtn.disabled = false;
+    })
+    .catch(err => {
+      statusBox.style.color = '#fca5a5';
+      statusBox.innerHTML = `✖ ${err.message}<br><br>Lege <b>index.html</b>, <b>sprites.png</b> und <b>tileset.png</b> in denselben Ordner und öffne ihn über einen Webserver (z. B. Netlify Drop, GitHub Pages oder VS Code Live Server).`;
+    });
+
+  // WebAudio Retro-SFX
+  let audioCtx = null, muted = false;
+  function beep(freq, dur, type = 'square', vol = 0.06, slide = 0) {
+    if (muted) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), audioCtx.currentTime + dur);
+      g.gain.setValueAtTime(vol, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + dur);
+    } catch (_) {}
+  }
+
+  // Spielzustand
+  const STAGES = [
+    {
+      name: 'STAGE 1: BLUTMOND-RUINEN',
+      length: 1600,
+      gaps: [[380, 444], [860, 924], [1260, 1324]],
+      platforms: [
+        { x: 220, y: 144, w: 64 },
+        { x: 520, y: 136, w: 80 },
+        { x: 700, y: 112, w: 64 },
+        { x: 1020, y: 140, w: 80 },
+        { x: 1380, y: 132, w: 64 }
+      ],
+      pillars: [130, 490, 970, 1480],
+      torches: [70, 610, 1140],
+      chains: [260, 560, 740, 1060, 1410],
+      enemies: [
+        { type: 'skeleton', x: 310 },
+        { type: 'karate',   x: 560 },
+        { type: 'skeleton', x: 770 },
+        { type: 'karate',   x: 1080 },
+        { type: 'samurai',  x: 1460 }
+      ]
+    },
+    {
+      name: 'STAGE 2: ZINNEN DER WASSERSPEIER',
+      length: 1840,
+      gaps: [[320, 384], [640, 720], [1040, 1120], [1440, 1520]],
+      platforms: [
+        { x: 180, y: 140, w: 64 },
+        { x: 440, y: 132, w: 80 },
+        { x: 648, y: 148, w: 64 },
+        { x: 840, y: 120, w: 80 },
+        { x: 1180, y: 136, w: 80 },
+        { x: 1560, y: 128, w: 80 }
+      ],
+      pillars: [110, 470, 880, 1220, 1720],
+      torches: [65, 510, 980, 1360],
+      chains: [210, 480, 880, 1210, 1600],
+      enemies: [
+        { type: 'karate',   x: 270 },
+        { type: 'samurai',  x: 530 },
+        { type: 'skeleton', x: 890 },
+        { type: 'samurai',  x: 1260 },
+        { type: 'oni',      x: 1680 }
+      ]
+    },
+    {
+      name: 'STAGE 3: THRONSAAL DES ONI',
+      length: 1920,
+      gaps: [[360, 424], [780, 860], [1220, 1300]],
+      platforms: [
+        { x: 220, y: 136, w: 80 },
+        { x: 520, y: 124, w: 80 },
+        { x: 940, y: 136, w: 80 },
+        { x: 1380, y: 128, w: 80 }
+      ],
+      pillars: [120, 620, 1060, 1520, 1800],
+      torches: [70, 660, 1120, 1560],
+      chains: [250, 550, 970, 1410],
+      enemies: [
+        { type: 'samurai',  x: 310 },
+        { type: 'oni',      x: 640 },
+        { type: 'karate',   x: 1020 },
+        { type: 'samurai',  x: 1450 },
+        { type: 'oni',      x: 1750 }
+      ]
+    }
+  ];
+
+  const GROUND_Y = 184;
+  let state = 'title';
+  let stageIdx = 0;
+  let score = 0, lives = 3, godMode = false;
+  let camX = 0, tick = 0, hitStop = 0;
+  let solids = [], enemies = [], stars = [], sparks = [], checkX = 48;
+
+  const input = { left: false, right: false, jump: false, sword: false, kick: false, star: false };
+  const pressed = { jump: false, sword: false, kick: false, star: false };
+
+  const player = {
+    x: 48, y: GROUND_Y, vx: 0, vy: 0, face: 1,
+    onGround: false, coyote: 0, jumpBuf: 0,
+    hp: 10, maxHp: 10, invuln: 0,
+    action: 'idle', actionTimer: 0, hitDealt: false, runTimer: 0
+  };
+
+  function buildStage(idx) {
+    stageIdx = idx;
+    const st = STAGES[idx];
+    document.getElementById('stage-label').textContent = st.name;
+    solids = [];
+    let curX = 0;
+    for (const [g0, g1] of st.gaps) {
+      if (g0 > curX) solids.push({ x: curX, y: GROUND_Y, w: g0 - curX, h: H - GROUND_Y, ground: true });
+      curX = g1;
+    }
+    if (curX < st.length) solids.push({ x: curX, y: GROUND_Y, w: st.length - curX, h: H - GROUND_Y, ground: true });
+    for (const p of st.platforms) solids.push({ x: p.x, y: p.y, w: p.w, h: 16, ground: false });
+
+    enemies = st.enemies.map(e => {
+      const cfg = {
+        skeleton: { hp: 2, speed: 0.55, range: 26, score: 150, scale: 0.27 },
+        karate:   { hp: 3, speed: 0.85, range: 30, score: 250, scale: 0.28 },
+        samurai:  { hp: 4, speed: 0.70, range: 38, score: 400, scale: 0.27 },
+        oni:      { hp: 7, speed: 0.45, range: 42, score: 800, scale: 0.27 }
+      }[e.type];
+      return {
+        type: e.type, x: e.x, y: GROUND_Y, homeX: e.x, face: -1,
+        hp: cfg.hp, maxHp: cfg.hp, speed: cfg.speed, range: cfg.range,
+        score: cfg.score, scale: cfg.scale,
+        state: 'patrol', timer: 0, hurtTimer: 0, deadTimer: 0, hitDealt: false
+      };
+    });
+
+    stars = [];
+    sparks = [];
+    checkX = 48;
+    player.x = 48; player.y = GROUND_Y; player.vx = 0; player.vy = 0;
+    player.face = 1; player.onGround = true; player.hp = 10;
+    player.invuln = 0; player.action = 'idle'; player.actionTimer = 0;
+    camX = 0;
+  }
+
+  function addSpark(x, y) {
+    sparks.push({ x, y, timer: 10 });
+  }
+
+  function hurtPlayer(dmg, knockDir) {
+    if (godMode || player.invuln > 0 || state !== 'play') return;
+    player.hp = Math.max(0, player.hp - dmg);
+    player.invuln = 65;
+    player.action = 'hurt';
+    player.actionTimer = 18;
+    player.vx = knockDir * 1.8;
+    player.vy = -2.8;
+    player.onGround = false;
+    beep(150, 0.22, 'sawtooth', 0.08, -90);
+    if (player.hp <= 0) {
+      lives--;
+      if (lives <= 0) {
+        state = 'gameover';
+        showOverlay('GAME OVER', `Endpunktzahl: ${String(score).padStart(6, '0')}`, 'NOCHMAL SPIELEN');
+      } else {
+        player.hp = 10;
+        player.x = checkX;
+        player.y = GROUND_Y - 24;
+        player.vx = 0; player.vy = 0;
+        player.invuln = 90;
+      }
+    }
+  }
+
+  function showOverlay(title, desc, btnText) {
+    document.getElementById('ov-title').textContent = title;
+    document.getElementById('ov-desc').textContent = desc;
+    startBtn.textContent = btnText;
+    document.getElementById('overlay').style.display = 'flex';
+  }
+
+  function step() {
+    tick++;
+    if (state !== 'play') return;
+    if (hitStop > 0) { hitStop--; return; }
+
+    const st = STAGES[stageIdx];
+
+    // Checkpoints an Fackeln
+    for (const tx of st.torches) {
+      if (player.x > tx) checkX = Math.max(checkX, tx);
+    }
+
+    // Spieler-Aktionen
+    if (player.actionTimer > 0) {
+      player.actionTimer--;
+      if (player.actionTimer === 0) {
+        player.action = 'idle';
+        player.hitDealt = false;
+      }
+    }
+
+    const canControl = player.action !== 'hurt';
+    const moveSpeed = 1.65;
+    if (canControl) {
+      if (input.left) { player.vx = -moveSpeed; if (player.action === 'idle') player.face = -1; }
+      else if (input.right) { player.vx = moveSpeed; if (player.action === 'idle') player.face = 1; }
+      else { player.vx *= 0.65; if (Math.abs(player.vx) < 0.08) player.vx = 0; }
+    }
+
+    // Coyote Time & Jump Buffer
+    if (player.onGround) player.coyote = 6; else if (player.coyote > 0) player.coyote--;
+    if (pressed.jump) { player.jumpBuf = 6; pressed.jump = false; }
+    else if (player.jumpBuf > 0) player.jumpBuf--;
+
+    if (canControl && player.jumpBuf > 0 && player.coyote > 0) {
+      player.vy = -4.65;
+      player.onGround = false;
+      player.coyote = 0;
+      player.jumpBuf = 0;
+      beep(340, 0.13, 'square', 0.05, 190);
+    }
+
+    // Angriffe starten
+    if (canControl && player.action === 'idle') {
+      if (pressed.sword) {
+        player.action = 'slash'; player.actionTimer = 15; player.hitDealt = false;
+        beep(520, 0.11, 'triangle', 0.07, -260);
+      } else if (pressed.kick) {
+        player.action = 'kick'; player.actionTimer = 14; player.hitDealt = false;
+        beep(280, 0.10, 'square', 0.06, -110);
+      } else if (pressed.star) {
+        player.action = 'throw'; player.actionTimer = 12;
+        stars.push({ x: player.x + player.face * 12, y: player.y - 24, vx: player.face * 3.6, owner: 'player', life: 75 });
+        beep(680, 0.08, 'square', 0.05, 140);
+      }
+    }
+    pressed.sword = pressed.kick = pressed.star = false;
+
+    // Physik
+    const prevY = player.y;
+    player.x = Math.max(12, Math.min(st.length - 16, player.x + player.vx));
+    player.vy = Math.min(5.5, player.vy + 0.24);
+    player.y += player.vy;
+    player.onGround = false;
+
+    for (const s of solids) {
+      if (player.x + 7 > s.x && player.x - 7 < s.x + s.w) {
+        if (player.vy >= 0 && prevY <= s.y + 4 && player.y >= s.y) {
+          player.y = s.y;
+          player.vy = 0;
+          player.onGround = true;
+        }
+      }
+    }
+
+    // Lava-Sturz
+    if (player.y > H + 12) {
+      hurtPlayer(3, -player.face);
+      if (state === 'play') {
+        player.x = checkX;
+        player.y = GROUND_Y - 24;
+        player.vy = 0;
+      }
+    }
+
+    if (player.invuln > 0) player.invuln--;
+    if (Math.abs(player.vx) > 0.2 && player.onGround) player.runTimer++; else player.runTimer = 0;
+
+    // Nahkampf-Hitbox prüfen
+    if ((player.action === 'slash' || player.action === 'kick') && !player.hitDealt && player.actionTimer >= 5 && player.actionTimer <= 12) {
+      const reach = player.action === 'slash' ? 42 : 30;
+      const dmg = player.action === 'slash' ? 2 : 1;
+      const hx0 = player.face > 0 ? player.x : player.x - reach;
+      const hx1 = player.face > 0 ? player.x + reach : player.x;
+
+      // Gegnerische Wurfsterne abwehren
+      if (player.action === 'slash') {
+        for (const pr of stars) {
+          if (pr.owner === 'enemy' && pr.x >= hx0 && pr.x <= hx1 && Math.abs(pr.y - (player.y - 22)) < 24) {
+            pr.life = 0;
+            score += 50;
+            addSpark(pr.x, pr.y);
+            beep(880, 0.08, 'square', 0.06, 220);
+          }
+        }
+      }
+
+      for (const e of enemies) {
+        if (e.state === 'dead') continue;
+        if (e.x + 10 >= hx0 && e.x - 10 <= hx1 && Math.abs(e.y - player.y) < 30) {
+          e.hp -= dmg;
+          e.hurtTimer = 12;
+          player.hitDealt = true;
+          hitStop = 3;
+          addSpark(e.x, e.y - 24);
+          beep(220, 0.12, 'sawtooth', 0.08, 120);
+          if (e.hp <= 0) {
+            e.state = 'dead';
+            e.deadTimer = 36;
+            score += e.score;
+          }
+        }
+      }
+    }
+
+    // Wurfsterne aktualisieren
+    for (const pr of stars) {
+      pr.x += pr.vx;
+      pr.life--;
+      if (pr.owner === 'player') {
+        for (const e of enemies) {
+          if (e.state === 'dead') continue;
+          if (Math.abs(pr.x - e.x) < 14 && Math.abs(pr.y - (e.y - 24)) < 24) {
+            e.hp -= 1;
+            e.hurtTimer = 10;
+            pr.life = 0;
+            addSpark(pr.x, pr.y);
+            beep(300, 0.09, 'triangle', 0.06, 150);
+            if (e.hp <= 0) {
+              e.state = 'dead';
+              e.deadTimer = 36;
+              score += e.score;
+            }
+            break;
+          }
+        }
+      } else if (Math.abs(pr.x - player.x) < 10 && Math.abs(pr.y - (player.y - 22)) < 20) {
+        pr.life = 0;
+        hurtPlayer(1, pr.vx > 0 ? 1 : -1);
+      }
+    }
+    stars = stars.filter(p => p.life > 0 && p.x > camX - 40 && p.x < camX + W + 40);
+
+    // Gegner-KI (ruhiges, faires SNES-Timing)
+    for (const e of enemies) {
+      if (e.hurtTimer > 0) e.hurtTimer--;
+      if (e.state === 'dead') { e.deadTimer--; continue; }
+
+      const dx = player.x - e.x;
+      const dist = Math.abs(dx);
+      if (dist > 260) continue;
+
+      if (e.state === 'patrol') {
+        e.face = dx >= 0 ? 1 : -1;
+        if (dist > e.range) {
+          e.x += e.face * e.speed;
+          e.timer++;
+        } else {
+          e.state = 'windup';
+          e.timer = e.type === 'oni' ? 34 : 26;
+          e.hitDealt = false;
+        }
+        // Samurai wirft gelegentlich Shuriken aus mittlerer Distanz
+        if (e.type === 'samurai' && dist > 85 && dist < 170 && tick % 130 === 0) {
+          e.state = 'throw';
+          e.timer = 22;
+          stars.push({ x: e.x + e.face * 14, y: e.y - 24, vx: e.face * 2.1, owner: 'enemy', life: 130 });
+        }
+      } else if (e.state === 'windup') {
+        e.timer--;
+        if (e.timer <= 0) {
+          e.state = 'attack';
+          e.timer = 18;
+        }
+      } else if (e.state === 'attack') {
+        e.timer--;
+        if (!e.hitDealt && e.timer >= 6 && e.timer <= 13 && dist <= e.range + 6 && Math.abs(player.y - e.y) < 26) {
+          e.hitDealt = true;
+          hurtPlayer(e.type === 'oni' ? 2 : 1, e.face);
+        }
+        if (e.timer <= 0) {
+          e.state = 'cooldown';
+          e.timer = 28;
+        }
+      } else if (e.state === 'cooldown' || e.state === 'throw') {
+        e.timer--;
+        if (e.timer <= 0) e.state = 'patrol';
+      }
+    }
+    enemies = enemies.filter(e => !(e.state === 'dead' && e.deadTimer <= 0));
+    sparks = sparks.filter(s => --s.timer > 0);
+
+    // Kamera folgt ruhig dem Ninja
+    const targetCam = Math.max(0, Math.min(st.length - W, player.x - W * 0.36));
+    camX += (targetCam - camX) * 0.14;
+
+    // Stage-Ziel erreicht
+    if (player.x >= st.length - 36) {
+      score += 1000;
+      beep(523, 0.12, 'square', 0.07, 260);
+      if (stageIdx < STAGES.length - 1) {
+        state = 'stageclear';
+        showOverlay(`${st.name} GESCHAFFT!`, `Bonus +1000 Punkte! Bereit für ${STAGES[stageIdx + 1].name}?`, 'NÄCHSTE STAGE');
+      } else {
+        state = 'victory';
+        showOverlay('SIEG IM BLUTMOND!', `Alle 3 Stages gemeistert! Gesamtpunkte: ${String(score).padStart(6, '0')}`, 'NEUES SPIEL');
+      }
+    }
+  }
+
+  function drawSprite(sheet, frame, x, y, scale, face = 1) {
+    const [sx, sy, sw, sh, ax, ay] = frame;
+    const dw = Math.round(sw * scale);
+    const dh = Math.round(sh * scale);
+    const dx = Math.round(ax * scale);
+    const dy = Math.round(ay * scale);
+    ctx.save();
+    ctx.translate(Math.round(x), Math.round(y));
+    if (face < 0) ctx.scale(-1, 1);
+    ctx.drawImage(sheet, sx, sy, sw, sh, -dx, -dy, dw, dh);
+    ctx.restore();
+  }
+
+  function render() {
+    ctx.fillStyle = '#080c18';
+    ctx.fillRect(0, 0, W, H);
+    if (!assetsReady) return;
+
+    const st = STAGES[stageIdx];
+
+    // 1. Dithered Midnight Sky (gekachelt aus tileset.png)
+    const [skx, sky, skw, skh] = TILES.skyDither;
+    const skyScroll = Math.floor(camX * 0.1) % 160;
+    for (let x = -skyScroll; x < W + 160; x += 160) {
+      ctx.drawImage(imgTileset, skx, sky, skw, skh, x, HUD_H, 160, 140);
+    }
+
+    // 2. Blutmond & Wolken (Parallax)
+    const [mx, my, mw, mh] = TILES.moon;
+    const moonX = Math.round(215 - camX * 0.04);
+    ctx.drawImage(imgTileset, mx, my, mw, mh, moonX, HUD_H + 8, 56, 56);
+
+    const [cx, cy, cw, ch] = TILES.cloudBig;
+    const cloudX = Math.round(110 - ((camX * 0.14) % 420));
+    ctx.drawImage(imgTileset, cx, cy, cw, ch, cloudX, HUD_H + 14, 136, 52);
+    ctx.drawImage(imgTileset, cx, cy, cw, ch, cloudX + 240, HUD_H + 22, 120, 46);
+
+    // 3. Ferne Berg-Silhouetten
+    const [mtx, mty, mtw, mth] = TILES.mountains;
+    const mtnScroll = Math.floor(camX * 0.22) % 240;
+    for (let x = -mtnScroll; x < W + 240; x += 240) {
+      ctx.drawImage(imgTileset, mtx, mty, mtw, mth, x, 112, 240, 58);
+    }
+
+    ctx.save();
+    ctx.translate(-Math.round(camX), 0);
+
+    // 4. Hintergrund-Ruinenmauern & Hängeketten
+    const [bx, by, bw, bh] = TILES.brickTop;
+    const [bx2, by2, bw2, bh2] = TILES.brickBot;
+    for (let wx = 40; wx < st.length; wx += 260) {
+      if (wx + 90 < camX || wx > camX + W) continue;
+      ctx.drawImage(imgTileset, bx, by, bw, bh, wx, 118, 72, 66);
+      ctx.drawImage(imgTileset, bx2, by2, bw2, bh2, wx + 68, 128, 64, 56);
+    }
+
+    const [chx, chy, chw, chh] = TILES.chain;
+    for (const cxPos of st.chains) {
+      if (cxPos + 16 < camX || cxPos > camX + W) continue;
+      ctx.drawImage(imgTileset, chx, chy, chw, chh, cxPos, HUD_H, 10, 96);
+    }
+
+    // 5. Wasserspeier-Säulen & animierte Fackeln
+    const [px, py, pw, ph] = TILES.pillar;
+    for (const pPos of st.pillars) {
+      if (pPos + 40 < camX || pPos > camX + W) continue;
+      ctx.drawImage(imgTileset, px, py, pw, ph, pPos, GROUND_Y - 94, 26, 94);
+    }
+
+    const torchFrame = TILES.torch[Math.floor(tick / 8) % 3];
+    for (const tPos of st.torches) {
+      if (tPos + 24 < camX || tPos > camX + W) continue;
+      ctx.drawImage(imgTileset, torchFrame[0], torchFrame[1], torchFrame[2], torchFrame[3], tPos, GROUND_Y - 56, 14, 56);
+    }
+
+    // 6. Steinblöcke (Boden & Plattformen aus 4x4 Tile-Raster)
+    for (const s of solids) {
+      if (s.x + s.w < camX || s.x > camX + W) continue;
+      for (let tx = s.x; tx < s.x + s.w; tx += TILE) {
+        const wTile = Math.min(TILE, s.x + s.w - tx);
+        for (let ty = s.y; ty < s.y + s.h; ty += TILE) {
+          const variant = ((Math.floor(tx / TILE) * 7 + Math.floor(ty / TILE) * 3) & 15);
+          const [fx, fy, fw, fh] = TILES.floorBlocks[variant];
+          ctx.drawImage(imgTileset, fx, fy, fw, fh, tx, ty, wTile, TILE);
+        }
+      }
+    }
+
+    // 7. Animierte 3-Schicht-Lava am unteren Rand
+    const lavaFrame = TILES.lava[Math.floor(tick / 10) % 3];
+    const startLava = Math.floor(camX / 128) * 128;
+    for (let lx = startLava; lx < camX + W + 128; lx += 128) {
+      ctx.drawImage(imgTileset, lavaFrame[0], lavaFrame[1], lavaFrame[2], lavaFrame[3], lx, H - 20, 128, 20);
+    }
+
+    // 8. Gegner zeichnen
+    for (const e of enemies) {
+      if (e.x + 60 < camX || e.x - 60 > camX + W) continue;
+      let frame;
+      if (e.type === 'skeleton') {
+        if (e.state === 'dead') frame = SPR.skeleton.dead;
+        else if (e.hurtTimer > 0) frame = SPR.skeleton.hurt;
+        else if (e.state === 'attack') frame = SPR.skeleton.attack;
+        else frame = (Math.floor(e.timer / 10) % 2 === 0) ? SPR.skeleton.walk1 : SPR.skeleton.walk2;
+      } else if (e.type === 'samurai') {
+        if (e.hurtTimer > 0) frame = SPR.samurai.hurt;
+        else if (e.state === 'attack') frame = SPR.samurai.slash;
+        else if (e.state === 'throw') frame = SPR.samurai.throw;
+        else frame = (Math.floor(e.timer / 9) % 2 === 0) ? SPR.samurai.run1 : SPR.samurai.run2;
+      } else if (e.type === 'karate') {
+        if (e.state === 'attack') frame = (e.timer > 9) ? SPR.karate.punch1 : SPR.karate.punch2;
+        else frame = SPR.karate.idle;
+      } else {
+        if (e.hurtTimer > 0) frame = SPR.oni.hurt;
+        else if (e.state === 'attack') frame = SPR.oni.smash;
+        else frame = SPR.oni.idle;
+      }
+      drawSprite(imgSprites, frame, e.x, e.y, e.scale, e.face);
+    }
+
+    // 9. Spieler (Ninja) zeichnen
+    if (!(player.invuln > 0 && Math.floor(player.invuln / 3) % 2 === 1)) {
+      let nFrame = SPR.ninja.idle;
+      if (player.action === 'hurt') nFrame = SPR.ninja.hurt;
+      else if (player.action === 'slash') nFrame = SPR.ninja.slash;
+      else if (player.action === 'kick') nFrame = SPR.ninja.kick;
+      else if (player.action === 'throw') nFrame = SPR.ninja.throw;
+      else if (!player.onGround) nFrame = SPR.ninja.jump;
+      else if (Math.abs(player.vx) > 0.25) {
+        const runSeq = [SPR.ninja.run1, SPR.ninja.run2, SPR.ninja.run3, SPR.ninja.run4];
+        nFrame = runSeq[Math.floor(player.runTimer / 5) % 4];
+      }
+      drawSprite(imgSprites, nFrame, player.x, player.y, 0.27, player.face);
+    }
+
+    // 10. Wurfsterne & Treffer-Funken
+    const starFrame = (Math.floor(tick / 4) % 2 === 0) ? SPR.fx.star1 : SPR.fx.star2;
+    for (const pr of stars) {
+      drawSprite(imgSprites, starFrame, pr.x, pr.y, 0.20, pr.vx >= 0 ? 1 : -1);
+    }
+    for (const sp of sparks) {
+      drawSprite(imgSprites, SPR.fx.spark, sp.x, sp.y, 0.24, 1);
+    }
+
+    ctx.restore();
+
+    // 11. Original 16-Bit Top-HUD (SCORE, 10-Segment LIFE-Bar & Ninja-Porträt)
+    ctx.fillStyle = '#070b14';
+    ctx.fillRect(0, 0, W, HUD_H);
+    ctx.fillStyle = '#5a6a8f';
+    ctx.fillRect(0, HUD_H - 1, W, 1);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 9px monospace';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`SCORE:${String(score).padStart(6, '0')}`, 6, 11);
+    ctx.fillText('LIFE', 96, 11);
+
+    // 10-Segment-Lebensbalken aus tileset.png
+    const [bxH, byH, bwH, bhH] = TILES.hudBar;
+    const barX = 124, barY = 5, barW = 92, barH = 12;
+    ctx.fillStyle = '#1b2234';
+    ctx.fillRect(barX, barY, barW, barH);
+    const ratio = Math.max(0, Math.min(1, player.hp / player.maxHp));
+    if (ratio > 0) {
+      ctx.drawImage(imgTileset, bxH, byH, Math.round(bwH * ratio), bhH, barX, barY, Math.round(barW * ratio), barH);
+    }
+
+    // Ninja-Kopf-Icon & Leben
+    const [nxH, nyH, nwH, nhH] = TILES.hudNinja;
+    ctx.drawImage(imgTileset, nxH, nyH, nwH, nhH, 232, 3, 16, 16);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(`×0${Math.max(0, lives)}`, 252, 11);
+  }
+
+  // Fester 60-Hz-Timestep (verhindert zu schnelles Laufen auf 120-Hz-Handys)
+  let lastTime = performance.now(), acc = 0;
+  const STEP_MS = 1000 / 60;
+  function loop(now) {
+    acc += Math.min(100, now - lastTime);
+    lastTime = now;
+    while (acc >= STEP_MS) {
+      step();
+      acc -= STEP_MS;
+    }
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  // Touch- & Tastatursteuerung
+  function bindHold(id, key, triggerPress = false) {
+    const el = document.getElementById(id);
+    const down = e => {
+      e.preventDefault();
+      if (!input[key] && triggerPress) pressed[key] = true;
+      input[key] = true;
+      el.classList.add('active');
+    };
+    const up = e => {
+      e.preventDefault();
+      input[key] = false;
+      el.classList.remove('active');
+    };
+    el.addEventListener('pointerdown', down);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('pointerleave', up);
+  }
+  bindHold('btn-left', 'left');
+  bindHold('btn-right', 'right');
+  bindHold('btn-jump', 'jump', true);
+  bindHold('btn-sword', 'sword', true);
+  bindHold('btn-kick', 'kick', true);
+  bindHold('btn-star', 'star', true);
+
+  // Daumen-Gleiten zwischen Links & Rechts
+  const dpad = document.getElementById('dpad');
+  dpad.addEventListener('pointermove', e => {
+    if (e.buttons === 0 && e.pointerType === 'mouse') return;
+    const r = dpad.getBoundingClientRect();
+    const isLeft = (e.clientX - r.left) < r.width / 2;
+    input.left = isLeft;
+    input.right = !isLeft;
+    document.getElementById('btn-left').classList.toggle('active', isLeft);
+    document.getElementById('btn-right').classList.toggle('active', !isLeft);
+  });
+
+  window.addEventListener('keydown', e => {
+    if (['ArrowLeft','ArrowRight','ArrowUp','Space','KeyA','KeyD','KeyW','KeyJ','KeyK','KeyL'].includes(e.code)) e.preventDefault();
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.left = true;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') input.right = true;
+    if ((e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') && !input.jump) { input.jump = true; pressed.jump = true; }
+    if (e.code === 'KeyJ' && !input.sword) { input.sword = true; pressed.sword = true; }
+    if (e.code === 'KeyK' && !input.kick) { input.kick = true; pressed.kick = true; }
+    if (e.code === 'KeyL' && !input.star) { input.star = true; pressed.star = true; }
+  });
+  window.addEventListener('keyup', e => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.left = false;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') input.right = false;
+    if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') input.jump = false;
+    if (e.code === 'KeyJ') input.sword = false;
+    if (e.code === 'KeyK') input.kick = false;
+    if (e.code === 'KeyL') input.star = false;
+  });
+
+  startBtn.onclick = () => {
+    if (!assetsReady) return;
+    document.getElementById('overlay').style.display = 'none';
+    if (state === 'stageclear') {
+      buildStage(stageIdx + 1);
+    } else {
+      score = 0; lives = 3;
+      buildStage(0);
+    }
+    state = 'play';
+  };
+
+  document.getElementById('toggle-dev').onclick = () => {
+    document.getElementById('devbar').classList.toggle('open');
+  };
+  document.getElementById('toggle-mute').onclick = e => {
+    muted = !muted;
+    e.target.textContent = muted ? 'TON: AUS' : 'TON: AN';
+  };
+  document.querySelectorAll('[data-stage]').forEach(b => {
+    b.onclick = () => {
+      if (!assetsReady) return;
+      document.getElementById('overlay').style.display = 'none';
+      buildStage(Number(b.dataset.stage));
+      state = 'play';
+    };
+  });
+  document.getElementById('god-btn').onclick = e => {
+    godMode = !godMode;
+    e.target.textContent = godMode ? 'Unverwundbar: AN' : 'Unverwundbar: AUS';
+  };
+  document.getElementById('heal-btn').onclick = () => { player.hp = 10; };
+
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

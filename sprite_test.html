@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SHINOBI QUEST – Sprite & Tileset Test</title>
+<style>
+body{margin:0;padding:16px;background:#080c18;color:#eef3ff;font-family:'Courier New',monospace}
+h1{font-size:18px;color:#d6ff38;margin:0 0 8px}
+#status{padding:10px;background:#121b2e;border:1px solid #495a80;border-radius:6px;margin-bottom:12px;font-size:13px}
+canvas{display:block;width:100%;max-width:640px;height:auto;image-rendering:pixelated;border:2px solid #536691;background:#050811}
+</style>
+</head>
+<body>
+<h1>SHINOBI QUEST – Sprite- &amp; Tileset-Vorschau</h1>
+<div id="status">Lade sprites.png und tileset.png ...</div>
+<canvas id="c" width="320" height="224"></canvas>
+<script>
+const c = document.getElementById('c');
+const ctx = c.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+const st = document.getElementById('status');
+
+function load(src) {
+  return new Promise((res, rej) => {
+    const i = new Image();
+    i.onload = () => res(i);
+    i.onerror = () => rej(src);
+    i.src = src;
+  });
+}
+
+Promise.all([load('sprites.png'), load('tileset.png')]).then(([sp, tl]) => {
+  st.style.color = '#86efac';
+  st.textContent = `✔ Erfolgreich geladen: sprites.png (${sp.width}×${sp.height}) & tileset.png (${tl.width}×${tl.height})`;
+  let t = 0;
+  function draw() {
+    t++;
+    ctx.clearRect(0, 0, 320, 224);
+    // Sky, Moon, Clouds, Mountains
+    ctx.drawImage(tl, 0, 0, 409, 300, 0, 20, 160, 140);
+    ctx.drawImage(tl, 0, 0, 409, 300, 160, 20, 160, 140);
+    ctx.drawImage(tl, 435, 22, 170, 170, 210, 26, 56, 56);
+    ctx.drawImage(tl, 620, 32, 404, 152, 80, 32, 136, 52);
+    ctx.drawImage(tl, 416, 250, 608, 146, 0, 112, 240, 58);
+
+    // Pillar, Torch, Floor, Lava
+    ctx.drawImage(tl, 636, 407, 87, 333, 270, 90, 26, 94);
+    const tf = [[764,540,43,200],[853,537,51,203],[945,528,51,212]][Math.floor(t/8)%3];
+    ctx.drawImage(tl, tf[0], tf[1], tf[2], tf[3], 22, 128, 14, 56);
+    for (let x = 0; x < 320; x += 16) ctx.drawImage(tl, 4, 408, 70, 76, x, 184, 16, 16);
+    const lf = [[0,742,512,86],[0,836,512,86],[0,932,512,92]][Math.floor(t/10)%3];
+    ctx.drawImage(tl, lf[0], lf[1], lf[2], lf[3], 0, 204, 320, 20);
+
+    // HUD
+    ctx.fillStyle = '#070b14'; ctx.fillRect(0, 0, 320, 20);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 9px monospace';
+    ctx.fillText('SCORE:003850  LIFE', 6, 13);
+    ctx.drawImage(tl, 726, 862, 260, 37, 122, 4, 92, 12);
+    ctx.drawImage(tl, 630, 844, 72, 75, 232, 2, 16, 16);
+    ctx.fillText('×03', 252, 13);
+
+    // Animierte Figuren-Reihe
+    const ninjaFrames = [[36,20,76,152],[168,25,84,148],[302,25,88,148],[16,200,236,186],[274,198,140,188]];
+    const nf = ninjaFrames[Math.floor(t/16)%ninjaFrames.length];
+    ctx.drawImage(sp, nf[0], nf[1], nf[2], nf[3], 42, 184 - Math.round(nf[3]*0.27), Math.round(nf[2]*0.27), Math.round(nf[3]*0.27));
+
+    const skel = [[32,404,96,182],[514,408,168,178]][Math.floor(t/20)%2];
+    ctx.drawImage(sp, skel[0], skel[1], skel[2], skel[3], 115, 135, Math.round(skel[2]*0.27), 49);
+
+    const sam = [[32,606,156,190],[502,598,168,182]][Math.floor(t/22)%2];
+    ctx.drawImage(sp, sam[0], sam[1], sam[2], sam[3], 168, 133, Math.round(sam[2]*0.27), 51);
+
+    const oni = [[510,808,176,212],[676,800,182,220]][Math.floor(t/25)%2];
+    ctx.drawImage(sp, oni[0], oni[1], oni[2], oni[3], 222, 126, Math.round(oni[2]*0.27), 58);
+
+    requestAnimationFrame(draw);
+  }
+  draw();
+}).catch(err => {
+  st.style.color = '#fca5a5';
+  st.textContent = '✖ Fehler beim Laden von: ' + err + ' (Bitte über einen Webserver öffnen!)';
+});
+</script>
+</body>
+</html>
